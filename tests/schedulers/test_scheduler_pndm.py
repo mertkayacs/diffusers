@@ -3,7 +3,7 @@ import unittest
 
 import torch
 
-from diffusers import PNDMScheduler
+from diffusers import DDIMScheduler, PNDMScheduler
 
 from .test_schedulers import SchedulerCommonTest
 
@@ -208,6 +208,30 @@ class PNDMSchedulerTest(SchedulerCommonTest):
             scheduler = scheduler_class(**scheduler_config)
 
             scheduler.step_plms(self.dummy_sample, 1, self.dummy_sample).prev_sample
+
+    def test_plms_img2img_sliced_timesteps(self):
+        scheduler = PNDMScheduler(num_train_timesteps=100, skip_prk_steps=True)
+        reference = DDIMScheduler(num_train_timesteps=100, clip_sample=False, set_alpha_to_one=False)
+
+        # End with a full schedule to check that set_timesteps clears the previous slice's begin index.
+        for num_inference_steps, strength in [(10, 0.5), (2, 0.8), (10, 1.0)]:
+            with self.subTest(num_inference_steps=num_inference_steps, strength=strength):
+                scheduler.set_timesteps(num_inference_steps)
+                reference.set_timesteps(num_inference_steps)
+                t_start = num_inference_steps - int(num_inference_steps * strength)
+                begin_index = t_start * scheduler.order
+                timesteps = scheduler.timesteps[begin_index:].tolist()
+                if begin_index:
+                    scheduler.set_begin_index(begin_index)
+
+                sample = expected = self.dummy_sample_deter
+                # With constant model output, PLMS and DDIM take the same step between distinct timesteps.
+                model_output = torch.full_like(sample, 0.125)
+                for i, timestep in enumerate(timesteps):
+                    (sample,) = scheduler.step(model_output, timestep, sample, return_dict=False)
+                    if i + 1 == len(timesteps) or timesteps[i + 1] != timestep:
+                        expected = reference.step(model_output, timestep, expected).prev_sample
+                    torch.testing.assert_close(sample, expected)
 
     def test_full_loop_no_noise(self):
         sample = self.full_loop()

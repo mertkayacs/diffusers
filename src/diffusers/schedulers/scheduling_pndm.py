@@ -168,6 +168,23 @@ class PNDMScheduler(SchedulerMixin, ConfigMixin):
         self.prk_timesteps = None
         self.plms_timesteps = None
         self.timesteps = None
+        self._begin_index = None
+
+    @property
+    def begin_index(self) -> int | None:
+        """The index in `timesteps` at which the pipeline starts denoising."""
+        return self._begin_index
+
+    # Copied from diffusers.schedulers.scheduling_dpmsolver_multistep.DPMSolverMultistepScheduler.set_begin_index
+    def set_begin_index(self, begin_index: int = 0):
+        """
+        Sets the begin index for the scheduler. This function should be run from pipeline before the inference.
+
+        Args:
+            begin_index (`int`, defaults to `0`):
+                The begin index for the scheduler.
+        """
+        self._begin_index = begin_index
 
     def set_timesteps(self, num_inference_steps: int, device: str | torch.device = None):
         """
@@ -228,6 +245,8 @@ class PNDMScheduler(SchedulerMixin, ConfigMixin):
         self.ets = []
         self.counter = 0
         self.cur_model_output = 0
+        self.cur_sample = None
+        self._begin_index = None
 
     def step(
         self,
@@ -360,22 +379,30 @@ class PNDMScheduler(SchedulerMixin, ConfigMixin):
                 "for more information."
             )
 
-        prev_timestep = timestep - self.config.num_train_timesteps // self.num_inference_steps
+        step_index = (self.begin_index or 0) + self.counter
+        # With PRK disabled, set_timesteps places the PLMS corrector at index 1.
+        at_corrector_index = self.config.skip_prk_steps and self.num_inference_steps > 1 and step_index == 1
 
-        if self.counter != 1:
-            self.ets = self.ets[-3:]
-            self.ets.append(model_output)
-        else:
+        if at_corrector_index and self.begin_index == 1:
+            # The slice starts at the duplicated timestep, so there is no predictor to correct.
+            self.counter += 1
+            return SchedulerOutput(prev_sample=sample) if return_dict else (sample,)
+
+        prev_timestep = timestep - self.config.num_train_timesteps // self.num_inference_steps
+        if at_corrector_index:
             prev_timestep = timestep
             timestep = timestep + self.config.num_train_timesteps // self.num_inference_steps
+        else:
+            self.ets = self.ets[-3:]
+            self.ets.append(model_output)
 
-        if len(self.ets) == 1 and self.counter == 0:
-            model_output = model_output
-            self.cur_sample = sample
-        elif len(self.ets) == 1 and self.counter == 1:
-            model_output = (model_output + self.ets[-1]) / 2
-            sample = self.cur_sample
-            self.cur_sample = None
+        if len(self.ets) == 1:
+            if at_corrector_index:
+                model_output = (model_output + self.ets[-1]) / 2
+                sample = self.cur_sample
+                self.cur_sample = None
+            elif step_index == 0:
+                self.cur_sample = sample
         elif len(self.ets) == 2:
             model_output = (3 * self.ets[-1] - self.ets[-2]) / 2
         elif len(self.ets) == 3:

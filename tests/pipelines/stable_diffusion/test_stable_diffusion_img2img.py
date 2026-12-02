@@ -146,7 +146,7 @@ class TestStableDiffusionImg2ImgPipeline(StableDiffusionImg2ImgPipelineTesterCon
         assert image.shape == (1, 3, 32, 32)
 
         # fmt: off
-        expected_slice = torch.tensor([0.4517, 0.3640, 0.4036, 0.4014, 0.4381, 0.3990, 0.3824, 0.4628, 0.4415])
+        expected_slice = torch.tensor([0.4416, 0.4933, 0.4463, 0.6631, 0.5531, 0.4367, 0.5744, 0.5956, 0.5175])
         # fmt: on
         assert_tensors_close(image[0, -1, -3:, -3:].flatten(), expected_slice, atol=1e-3)
 
@@ -188,7 +188,7 @@ class TestStableDiffusionImg2ImgPipeline(StableDiffusionImg2ImgPipelineTesterCon
         assert image.shape == (1, 3, 32, 32)
 
         # fmt: off
-        expected_slice = torch.tensor([0.4642, 0.3576, 0.4112, 0.4289, 0.4396, 0.4068, 0.3845, 0.4603, 0.4427])
+        expected_slice = torch.tensor([0.4418, 0.4932, 0.4464, 0.6635, 0.5532, 0.4369, 0.5744, 0.5957, 0.5177])
         # fmt: on
         assert_tensors_close(image[0, -1, -3:, -3:].flatten(), expected_slice, atol=1e-3)
 
@@ -203,7 +203,7 @@ class TestStableDiffusionImg2ImgPipeline(StableDiffusionImg2ImgPipelineTesterCon
         assert image.shape == (2, 3, 32, 32)
 
         # fmt: off
-        expected_slice = torch.tensor([0.4385, 0.3589, 0.4905, 0.4607, 0.4040, 0.5551, 0.5114, 0.5269, 0.5267])
+        expected_slice = torch.tensor([0.4503, 0.5615, 0.5028, 0.5040, 0.5720, 0.5858, 0.5668, 0.5402, 0.5358])
         # fmt: on
         assert_tensors_close(image[-1, -1, -3:, -3:].flatten(), expected_slice, atol=1e-3)
 
@@ -232,7 +232,7 @@ class TestStableDiffusionImg2ImgPipeline(StableDiffusionImg2ImgPipelineTesterCon
         assert image.shape == (1, 3, 32, 32)
 
         # fmt: off
-        expected_slice = torch.tensor([0.00551, 0.01295, 0.01731, 0.00725, 0.01140, 0.01334, 0.00152, 0.00997, 0.01265])
+        expected_slice = torch.tensor([0.01029, 0.01109, 0.01667, 0.00899, 0.00917, 0.01220, 0.00832, 0.01207, 0.01196])
         # fmt: on
         assert_tensors_close(image[0, -1, -3:, -3:].flatten(), expected_slice, atol=1e-3)
 
